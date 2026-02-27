@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - StockVision Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        
+        .dark .glass {
+            background: rgba(30, 30, 46, 0.95);
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg flex items-center justify-center p-4">
+    <div class="glass rounded-2xl shadow-2xl w-full max-w-md p-8">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary-100 mb-4">
+                <i data-lucide="trending-up" class="h-8 w-8 text-primary-600"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Welcome Back</h1>
+            <p class="text-gray-600 dark:text-gray-400 mt-2">Sign in to access your stock analyses</p>
+        </div>
+        
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email</label>
+                <div class="relative">
+                    <i data-lucide="mail" class="absolute left-3 top-3 h-5 w-5 text-gray-400"></i>
+                    <input type="email" required class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500 focus:border-transparent" placeholder="you@example.com">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Password</label>
+                <div class="relative">
+                    <i data-lucide="lock" class="absolute left-3 top-3 h-5 w-5 text-gray-400"></i>
+                    <input type="password" required class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500 focus:border-transparent" placeholder="••••••••">
+                </div>
+            </div>
+            
+            <div class="flex items-center justify-between">
+                <label class="flex items-center">
+                    <input type="checkbox" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                    <span class="ml-2 text-sm text-gray-600 dark:text-gray-400">Remember me</span>
+                </label>
+                <a href="#" class="text-sm text-primary-600 hover:text-primary-700">Forgot password?</a>
+            </div>
+            
+            <button type="submit" class="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg transition flex items-center justify-center">
+                <i data-lucide="log-in" class="h-5 w-5 mr-2"></i>
+                Sign In
+            </button>
+        </form>
+        
+        <div class="mt-6">
+            <div class="relative">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-gray-300 dark:border-gray-600"></div>
+                </div>
+                <div class="relative flex justify-center text-sm">
+                    <span class="px-2 bg-white dark:bg-dark-900 text-gray-500">Or continue with</span>
+                </div>
+            </div>
+            
+            <div class="mt-6 grid grid-cols-2 gap-3">
+                <button class="flex items-center justify-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                    <img src="https://www.google.com/favicon.ico" class="h-5 w-5 mr-2" alt="Google">
+                    Google
+                </button>
+                <button class="flex items-center justify-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                    <i data-lucide="github" class="h-5 w-5 mr-2"></i>
+                    GitHub
+                </button>
+            </div>
+        </div>
+        
+        <p class="mt-8 text-center text-sm text-gray-600 dark:text-gray-400">
+            Don't have an account? 
+            <a href="register.html" class="text-primary-600 hover:text-primary-700 font-medium">Sign up</a>
+        </p>
+    </div>
+    
+    <script>
+        lucide.createIcons();
+        
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            // Simulate login
+            window.location.href = 'index.html';
+        });
+    </script>
+</body>
+</html>

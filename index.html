@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockVision Pro - AI Stock Chart Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        dark: {
+                            800: '#1e1e2e',
+                            900: '#0f0f1a',
+                            950: '#050508',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'scan': 'scan 2s linear infinite',
+                    },
+                    keyframes: {
+                        scan: {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(100%)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        .dark .glass {
+            background: rgba(30, 30, 46, 0.7);
+        }
+        
+        .black-mode .glass {
+            background: rgba(5, 5, 8, 0.9);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+         
+       
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        
+        .dark .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+        }
+        
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #3b82f6, transparent);
+            animation: scan 2s linear infinite;
+        }
+        
+        .currency-flag {
+            width: 20px;
+            height: 14px;
+            border-radius: 2px;
+            object-fit: cover;
+        }
+        
+        .locked-field {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            cursor: not-allowed;
+        }
+        
+        .dark .locked-field {
+            background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+        }
+        
+        .confidence-high { color: #10b981; }
+        .confidence-medium { color: #f59e0b; }
+        .confidence-low { color: #ef4444; }
+        
+        .theme-transition {
+            transition: all 0.3s ease;
+        }
+        
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="theme-transition bg-gray-50 dark:bg-dark-900 black:bg-black text-gray-900 dark:text-gray-100">
+    <!-- Navigation -->
+    <nav class="glass sticky top-0 z-50 border-b border-gray-200 dark:border-gray-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <i data-lucide="trending-up" class="h-8 w-8 text-primary-600 mr-2"></i>
+                    <span class="text-xl font-bold gradient-text">StockVision Pro</span>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <!-- Theme Toggle -->
+                    <div class="relative">
+                        <button id="themeBtn" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                            <i data-lucide="sun" class="h-5 w-5 hidden dark:block"></i>
+                            <i data-lucide="moon" class="h-5 w-5 block dark:hidden"></i>
+                        </button>
+                        <div id="themeDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-dark-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2">
+                            <button onclick="setTheme('light')" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center">
+                                <i data-lucide="sun" class="h-4 w-4 mr-2"></i> Light Mode
+                            </button>
+                            <button onclick="setTheme('dark')" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center">
+                                <i data-lucide="moon" class="h-4 w-4 mr-2"></i> Dark Mode
+                            </button>
+                            <button onclick="setTheme('black')" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center">
+                                <i data-lucide="monitor" class="h-4 w-4 mr-2"></i> Black Minimalist
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Notifications -->
+                    <button id="notifBtn" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition relative">
+                        <i data-lucide="bell" class="h-5 w-5"></i>
+                        <span class="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full"></span>
+                    </button>
+                    
+                    <!-- User Menu -->
+                    <div class="relative">
+                        <button id="userBtn" class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                            <img src="http://static.photos/people/200x200/42" alt="User" class="h-8 w-8 rounded-full">
+                            <span class="hidden sm:block font-medium">John Doe</span>
+                            <i data-lucide="chevron-down" class="h-4 w-4"></i>
+                        </button>
+                        <div id="userDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-dark-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2">
+                            <div class="px-4 py-2 border-b border-gray-200 dark:border-gray-700">
+                                <p class="font-medium">John Doe</p>
+                                <p class="text-sm text-gray-500">john.doe@email.com</p>
+                            </div>
+                            <a href="#profile" class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center">
+                                <i data-lucide="user" class="h-4 w-4 mr-2"></i> Profile
+                            </a>
+                            <a href="#settings" class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center">
+                                <i data-lucide="settings" class="h-4 w-4 mr-2"></i> Settings
+                            </a>
+                            <a href="#watchlist" class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center">
+                                <i data-lucide="eye" class="h-4 w-4 mr-2"></i> Watchlist
+                            </a>
+                            <div class="border-t border-gray-200 dark:border-gray-700 mt-2 pt-2">
+                                <a href="#" onclick="logout()" class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-red-500 flex items-center">
+                                    <i data-lucide="log-out" class="h-4 w-4 mr-2"></i> Logout
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Welcome Section -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold mb-2">AI-Powered Stock Analysis</h1>
+            <p class="text-gray-600 dark:text-gray-400">Upload your stock chart images and let our AI extract, analyze, and convert data with global currency support.</p>
+        </div>
+
+        <!-- Upload Section -->
+        <section id="uploadSection" class="mb-8">
+            <div class="glass rounded-2xl p-8 border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-primary-500 transition cursor-pointer" onclick="document.getElementById('fileInput').click()">
+                <input type="file" id="fileInput" class="hidden" accept="image/*" onchange="handleFileUpload(event)">
+                <div class="text-center">
+                    <div class="mx-auto h-20 w-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center mb-4">
+                        <i data-lucide="upload-cloud" class="h-10 w-10 text-primary-600"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Upload Stock Chart Image</h3>
+                    <p class="text-gray-500 dark:text-gray-400 mb-4">Drag & drop or click to upload PNG, JPG, or WEBP</p>
+                    <div class="flex justify-center space-x-4 text-sm text-gray-400">
+                        <span class="flex items-center"><i data-lucide="check-circle" class="h-4 w-4 mr-1"></i> AI Extraction</span>
+                        <span class="flex items-center"><i data-lucide="check-circle" class="h-4 w-4 mr-1"></i> OCR Analysis</span>
+                        <span class="flex items-center"><i data-lucide="check-circle" class="h-4 w-4 mr-1"></i> Multi-Currency</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Analysis Loading State -->
+        <div id="analysisLoading" class="hidden mb-8">
+            <div class="glass rounded-2xl p-8 text-center">
+                <div class="relative w-64 h-64 mx-auto mb-6 rounded-lg overflow-hidden">
+                    <img id="previewImage" src="" alt="Analyzing" class="w-full h-full object-cover opacity-50">
+                    <div class="scan-line"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <div class="bg-black/50 rounded-full p-4">
+                            <i data-lucide="brain" class="h-8 w-8 text-white animate-pulse"></i>
+                        </div>
+                    </div>
+                </div>
+                <h3 class="text-xl font-semibold mb-2">AI Analyzing Chart...</h3>
+                <p class="text-gray-500 dark:text-gray-400 mb-4" id="analysisStep">Detecting candlestick patterns...</p>
+                <div class="w-64 mx-auto h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                    <div id="progressBar" class="h-full bg-primary-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">AI Confidence: <span id="confidenceScore">--</span>%</p>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden space-y-6">
+            <!-- Currency Selector -->
+            <div class="glass rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Original Currency:</span>
+                    <span id="detectedCurrency" class="font-semibold">USD</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Convert to:</span>
+                    <select id="currencySelect" onchange="convertCurrency()" class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-800 focus:ring-2 focus:ring-primary-500">
+                        <option value="USD" selected>USD - US Dollar ($)</option>
+                        <option value="EUR">EUR - Euro (€)</option>
+                        <option value="GBP">GBP - British Pound (£)</option>
+                        <option value="JPY">JPY - Japanese Yen (¥)</option>
+                        <option value="INR">INR - Indian Rupee (₹)</option>
+                        <option value="AUD">AUD - Australian Dollar (A$)</option>
+                        <option value="CAD">CAD - Canadian Dollar (C$)</option>
+                        <option value="CHF">CHF - Swiss Franc (Fr)</option>
+                        <option value="CNY">CNY - Chinese Yuan (¥)</option>
+                        <option value="SGD">SGD - Singapore Dollar (S$)</option>
+                        <option value="AED">AED - UAE Dirham (د.إ)</option>
+                        <option value="SAR">SAR - Saudi Riyal (﷼)</option>
+                        <option value="BRL">BRL - Brazilian Real (R$)</option>
+                        <option value="MXN">MXN - Mexican Peso ($)</option>
+                        <option value="ZAR">ZAR - South African Rand (R)</option>
+                        <option value="KRW">KRW - South Korean Won (₩)</option>
+                        <option value="RUB">RUB - Russian Ruble (₽)</option>
+                        <option value="SEK">SEK - Swedish Krona (kr)</option>
+                        <option value="NOK">NOK - Norwegian Krone (kr)</option>
+                        <option value="NZD">NZD - New Zealand Dollar (NZ$)</option>
+                    </select>
+                    <span id="exchangeRate" class="text-sm text-gray-500 dark:text-gray-400">1 USD = 1.00 USD</span>
+                </div>
+            </div>
+
+            <!-- Extracted Data Table -->
+            <div class="glass rounded-xl overflow-hidden card-shadow">
+                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                    <h3 class="text-lg font-semibold flex items-center">
+                        <i data-lucide="table" class="h-5 w-5 mr-2 text-primary-600"></i>
+                        Extracted Stock Data
+                    </h3>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-sm text-gray-500">AI Confidence:</span>
+                        <span id="tableConfidence" class="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">94%</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50 dark:bg-dark-800">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Field</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Value</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Stock Name/Symbol</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="stockName" value="AAPL" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Highest Price (High)</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="highPrice" value="$182.50" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Lowest Price (Low)</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="lowPrice" value="$178.25" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Date</td>
+                                <td class="px-6 py-4">
+                                    <input type="date" id="stockDate" value="2024-01-15" class="w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="edit-3" class="h-4 w-4 text-blue-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Time</td>
+                                <td class="px-6 py-4">
+                                    <input type="time" id="stockTime" value="14:30" class="w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="edit-3" class="h-4 w-4 text-blue-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Timeframe</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="timeframe" value="1D" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Average Daily Volume</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="avgVolume" value="52.3M" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Historical Peak</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="historicalPeak" value="$198.23" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Major Drop Period</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="majorDrop" value="Sep-Oct 2023" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium">Current Market Position</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" id="marketPosition" value="Bullish Uptrend" readonly class="locked-field w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                                </td>
+                                <td class="px-6 py-4"><i data-lucide="lock" class="h-4 w-4 text-gray-400"></i></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Year Selection & Historical Data -->
+            <div class="glass rounded-xl p-6 card-shadow">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold flex items-center">
+                        <i data-lucide="history" class="h-5 w-5 mr-2 text-primary-600"></i>
+                        Historical Performance
+                    </h3>
+                    <select id="yearSelect" onchange="loadHistoricalData()" class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-800">
+                        <option value="2024">2024</option>
+                        <option value="2023">2023</option>
+                        <option value="2022">2022</option>
+                        <option value="2021">2021</option>
+                        <option value="2020">2020</option>
+                    </select>
+                </div>
+                <div id="historicalChart" class="h-64 mb-4">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+                <div id="aiInsight" class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4">
+                    <h4 class="font-semibold text-primary-700 dark:text-primary-300 mb-2 flex items-center">
+                        <i data-lucide="sparkles" class="h-4 w-4 mr-2"></i>
+                        AI Trend Insight
+                    </h4>
+                    <p class="text-sm text-gray-700 dark:text-gray-300" id="insightText">
+                        In 2024, AAPL has shown strong resilience with a 15% YTD return. The stock recovered from early volatility and established a consistent uptrend supported by strong Q4 earnings and AI initiatives announcement. Volume remains healthy indicating sustained institutional interest.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Personal Notes -->
+            <div class="glass rounded-xl p-6 card-shadow">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i data-lucide="edit" class="h-5 w-5 mr-2 text-primary-600"></i>
+                    Personal Analysis & Notes
+                </h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Trading Strategy</label>
+                        <textarea id="tradingStrategy" rows="3" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500 resize-none" placeholder="Enter your trading strategy..."></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Risk Observations</label>
+                        <textarea id="riskObservations" rows="3" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500 resize-none" placeholder="Note any risk factors..."></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Custom Notes</label>
+                        <textarea id="customNotes" rows="3" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-dark-900 focus:ring-2 focus:ring-primary-500 resize-none" placeholder="Additional observations..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Export Options -->
+            <div class="glass rounded-xl p-6 card-shadow">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i data-lucide="download" class="h-5 w-5 mr-2 text-primary-600"></i>
+                    Export & Share
+                </h3>
+                <div class="flex flex-wrap gap-3">
+                    <button onclick="exportPDF()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg flex items-center transition">
+                        <i data-lucide="file-text" class="h-4 w-4 mr-2"></i> PDF
+                    </button>
+                    <button onclick="exportDOCX()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center transition">
+                        <i data-lucide="file-type" class="h-4 w-4 mr-2"></i> Word
+                    </button>
+                    <button onclick="exportTXT()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg flex items-center transition">
+                        <i data-lucide="file" class="h-4 w-4 mr-2"></i> TXT
+                    </button>
+                    <button onclick="exportCSV()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center transition">
+                        <i data-lucide="table-2" class="h-4 w-4 mr-2"></i> CSV
+                    </button>
+                    <button onclick="shareAnalysis()" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg flex items-center transition ml-auto">
+                        <i data-lucide="share-2" class="h-4 w-4 mr-2"></i> Share Link
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Analyses -->
+        <section class="mt-12">
+            <h2 class="text-2xl font-bold mb-6">Recent Analyses</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="glass rounded-xl p-4 card-shadow hover:shadow-lg transition cursor-pointer">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <h4 class="font-semibold">TSLA</h4>
+                            <p class="text-sm text-gray-500">Jan 14, 2024</p>
+                        </div>
+                        <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">+5.2%</span>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">Electric vehicle momentum continues with strong Q4 delivery numbers.</p>
+                    <div class="flex items-center text-xs text-gray-500">
+                        <i data-lucide="dollar-sign" class="h-3 w-3 mr-1"></i> USD
+                        <span class="mx-2">•</span>
+                        <i data-lucide="clock" class="h-3 w-3 mr-1"></i> 2h ago
+                    </div>
+                </div>
+                
+                <div class="glass rounded-xl p-4 card-shadow hover:shadow-lg transition cursor-pointer">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <h4 class="font-semibold">NVDA</h4>
+                            <p class="text-sm text-gray-500">Jan 13, 2024</p>
+                        </div>
+                        <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">+8.7%</span>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">AI chip demand surge drives breakout above key resistance.</p>
+                    <div class="flex items-center text-xs text-gray-500">
+                        <i data-lucide="dollar-sign" class="h-3 w-3 mr-1"></i> USD
+                        <span class="mx-2">•</span>
+                        <i data-lucide="clock" class="h-3 w-3 mr-1"></i> 1d ago
+                    </div>
+                </div>
+                
+                <div class="glass rounded-xl p-4 card-shadow hover:shadow-lg transition cursor-pointer">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <h4 class="font-semibold">BTC-USD</h4>
+                            <p class="text-sm text-gray-500">Jan 12, 2024</p>
+                        </div>
+                        <span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full">-2.1%</span>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">Crypto consolidation phase after ETF approval volatility.</p>
+                    <div class="flex items-center text-xs text-gray-500">
+                        <i data-lucide="dollar-sign" class="h-3 w-3 mr-1"></i> USD
+                        <span class="mx-2">•</span>
+                        <i data-lucide="clock" class="h-3 w-3 mr-1"></i> 2d ago
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Share Modal -->
+    <div id="shareModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="glass rounded-2xl p-6 max-w-md w-full mx-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">Share Analysis</h3>
+                <button onclick="closeShareModal()" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">
+                    <i data-lucide="x" class="h-5 w-5"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Link Permissions</label>
+                    <div class="flex space-x-4">
+                        <label class="flex items-center">
+                            <input type="radio" name="permission" value="view" checked class="mr-2">
+                            <span class="text-sm">View Only</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="radio" name="permission" value="edit" class="mr-2">
+                            <span class="text-sm">Editable</span>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Shareable Link</label>
+                    <div class="flex">
+                        <input type="text" id="shareLink" value="https://stockvision.pro/s/a1b2c3d4" readonly class="flex-1 px-4 py-2 rounded-l-lg border border-gray-300 dark:border-gray-600 dark:bg-dark-900">
+                        <button onclick="copyLink()" class="px-4 py-2 bg-primary-600 text-white rounded-r-lg hover:bg-primary-700">
+                            <i data-lucide="copy" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex space-x-3">
+                    <button class="flex-1 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center">
+                        <i data-lucide="mail" class="h-4 w-4 mr-2"></i> Email
+                    </button>
+                    <button class="flex-1 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center">
+                        <i data-lucide="message-circle" class="h-4 w-4 mr-2"></i> Message
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-4 right-4 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center z-50">
+        <i data-lucide="check-circle" class="h-5 w-5 mr-2"></i>
+        <span id="toastMessage">Operation successful!</span>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+<script src="https://deepsite.hf.co/deepsite-badge.js"></script>
+</body>
+</html>
